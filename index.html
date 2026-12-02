@@ -54,6 +54,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .goalcard{background:linear-gradient(135deg,#2b2350,#1c1f38);border:1px solid var(--line)}
 .unit{margin-top:22px}
 .unithead{border-radius:18px;padding:14px 16px;color:#120f22}
+.bilan{flex-direction:column;align-items:flex-start;gap:6px;border:1px dashed var(--muted)}.bilan.ok{border:1px solid var(--good)}.bilan b{display:block}
 .recap{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface2);display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;line-height:1.4}.recap .lbtn{flex:none}
 .unithead .eyebrow{color:rgba(18,15,34,.7)}
 .unithead h3{font-size:19px;font-weight:800}
@@ -640,6 +641,26 @@ U.forEach(u=>{u.track=TRACK[u.id]||'ear'});
 ['ear','acc'].forEach(t=>{let n=0;U.forEach(u=>{if(u.track===t)u.n=++n})});
 const LESSONS=[];U.forEach((u,ui)=>u.L.forEach(l=>{l.unit=ui;LESSONS.push(l)}));
 const LBY={};LESSONS.forEach(l=>{LBY[l.id]=l});
+
+/* ===================== BILANS DE FIN D'UNITÉ ===================== */
+const BILAN={
+ u0:['Le clavier, la gamme majeure et les degrés : le vocabulaire de tout le reste.',"Tu nommes les touches, tu joues une gamme majeure et tu sais ce que veut dire « le 3 » ou « le 5 » d'une tonalité."],
+ u1:["Reconnaître le 1, le 5, le 3 et le 2 à l'oreille, en t'appuyant sur les degrés de l'unité précédente.","Tu entends le rôle d'une note dans une tonalité, et tu joues 1 – 3 – 5 au clavier."],
+ u4a:["Des notes à la suite : une mélodie, construite avec les notes que tu reconnais déjà.","Tu retrouves une courte phrase à l'oreille et tu la rejoues."],
+ u2:["Des notes empilées : un accord. Le I est fait du 1, du 3 et du 5 que tu connais.","Tu reconnais I, IV, V et vi, tu dis majeur ou mineur, tu joues un accord. Le parcours Accompagner est ouvert."],
+ u3:["Des accords à la suite : une grille, comme les notes d'une mélodie.","Tu retrouves la grille d'une chanson pop simple à l'oreille et tu la joues."],
+ u4b:["Des phrases plus longues, avec les notes des unités précédentes.","Tu retrouves le début d'une chanson simple, note par note."],
+ u5:["Les mêmes notes et accords dans toutes les tonalités.","Tu fais tout ce qui précède dans n'importe quelle tonalité, pas seulement en Do."],
+ up:["Un accord rock en plus des accords de base : le ♭VII.","Tu reconnais les grilles rock comme I – ♭VII – IV."],
+ um:["Les mêmes touches avec une autre maison : le mineur.","Tu fais tout ça aussi en mineur : accords, grilles et mélodies."],
+ u6:["Les accords ii et iii, de longues mélodies et l'examen final.","Tu retrouves la mélodie et les accords d'une chanson pop simple, dans n'importe quelle tonalité : tu sais jouer à l'oreille."],
+ ur:["Le rythme, pour jouer les accords en mesure.","Tu joues un accord ou une grille en suivant le métronome."],
+ ua:["Jouer les accords avec les deux mains : plaqués, basse + accord, arpèges, grille.","Tu t'accompagnes en chantant sur une chanson à 4 accords : tu sais accompagner."],
+ ub:["Renversements, mineur, improvisation.","Tu joues une grille sans sauter d'un accord à l'autre, et tu inventes une mélodie dessus."]};
+function bilanHTML(u){const b=BILAN[u.id];if(!b)return '';const ui=U.indexOf(u),done=unitDone(ui);
+ return `<div class="recap bilan${done?' ok':''}"><b>${done?'✓ Bilan de cette unité':'Bilan : à la fin de cette unité'}</b><span><b style="display:inline">Elle ajoute :</b> ${b[0]}</span><span><b style="display:inline">Avec tout ce que tu as appris, tu sais :</b> ${b[1]}</span></div>`}
+function bilNewHTML(){const id=S.bilNew,u=id&&U.find(x=>x.id===id);if(!u||!BILAN[id])return '';const b=BILAN[id];
+ return `<div class="card stack" style="gap:8px;border:1px solid var(--good)"><div class="eyebrow">Unité terminée · ${tx(u.title)}</div><h3>Ce que tu sais faire maintenant</h3><p class="small muted">${b[0]}</p><p>${b[1]}</p><button class="btn ghost" data-act="bilclose">Compris</button></div>`}
 /* ===================== RAPPELS ENTRE UNITÉS ===================== */
 const N=id=>U.find(u=>u.id===id).n;
 const RECAP={
@@ -720,7 +741,7 @@ function streakNow(){const l=S.streak.last;return (l===dayKey()||l===yesterday()
 function passed(id){const r=S.lessons[id];if(!r)return false;const l=LBY[id];return (l&&(l.type==='learn'||l.type==='kb'||l.type==='mid'))?!!r.done:(r.best||0)>=80}
 function unlocked(i){if(S.free||i===0)return true;const tr=U[LESSONS[i].unit].track;let j=i-1;while(j>=0&&U[LESSONS[j].unit].track!==tr)j--;if(j<0)return tr==='acc'?passed('2d'):true;const p=LESSONS[j];return passed(p.id)||((p.type==='kb'||p.opt)&&unlocked(j))}
 function unitDone(ui){return U[ui].L.filter(l=>l.type!=='kb'&&!l.opt).every(l=>passed(l.id))}
-function checkUnits(){U.forEach((u,ui)=>{if(unitDone(ui))award('u_'+u.id)})}
+function checkUnits(){U.forEach((u,ui)=>{if(unitDone(ui)){award('u_'+u.id);if(S.bil&&!S.bil[u.id]){S.bil[u.id]=1;S.bilNew=u.id}}})}
 const EUI=()=>U.map((u,i)=>i).filter(i=>U[i].track==='ear');
 function rankIdx(){let n=0;const e=EUI();for(let i=0;i<e.length;i++){if(unitDone(e[i]))n=i+1;else break}return n}
 function level(){let x=S.xp,l=1,need=100;while(x>=need){x-=need;l++;need=100+(l-1)*60}return{l,cur:x,need}}
@@ -813,16 +834,16 @@ function starRow(n,size=''){return `<span class="stars">${[0,1,2].map(i=>I.star(
 function trackSel(tr){return `<div class="seg" role="group" aria-label="Parcours"><button data-trk="ear" aria-pressed="${tr==='ear'}">Oreille</button><button data-trk="acc" aria-pressed="${tr==='acc'}">Accompagner</button><button data-trk="song" aria-pressed="${tr==='song'}">Chansons</button></div>`}
 function accTop(){const lock=!S.free&&!passed('2d');
  return `<div class="card stack" style="gap:8px"><div class="eyebrow">Parcours Accompagner</div><h2>Jouer les accords avec tes deux mains</h2><p class="muted small">Rythme, accords plaqués, basse, arpèges, puis grille complète. Les leçons « Avec ton clavier » écoutent ton clavier MIDI et vérifient tes notes. Sans clavier branché, joue sur le clavier à l'écran.</p><div id="midichip" class="mchip"></div>${lock?`<p class="small" style="color:var(--gold)">Termine d'abord la leçon « ${tx(LBY['2d'].t)} » (unité ${U[LBY['2d'].unit].n} du parcours Oreille) pour débloquer ces leçons. Tu peux aussi activer le mode libre dans les réglages.</p>`:''}</div>${chalCard()}`}
-function renderHome(){view='home';const tc=todayCount(),g=goalQ();
+function renderHome(){view='home';if(!S.bil){S.bil={};U.forEach((u,ui)=>{if(unitDone(ui))S.bil[u.id]=1})}const tc=todayCount(),g=goalQ();
  const tr=S.tr||'ear',curIdx=LESSONS.findIndex((l,i)=>U[l.unit].track===tr&&unlocked(i)&&!passed(l.id)&&!l.opt);
  const offs=[0,48,72,48,0,-48,-72,-48];
- let html=topbar()+`<div class="stack">${trackSel(tr)}${tr==='acc'?accTop():tr==='song'?songsView():''}
+ let html=topbar()+`<div class="stack">${trackSel(tr)}${bilNewHTML()}${tr==='acc'?accTop():tr==='song'?songsView():''}
  <div class="card daily">${ring(tc,g)}<div class="stack" style="gap:8px"><div><div class="eyebrow">Objectif du jour · ${S.minutes} min</div><h3>${tc>=g?'Objectif atteint, bravo !':`${tc} / ${g} réponses`}</h3></div><button class="btn" data-act="daily">Séance du jour</button></div></div>
  <div class="card goalcard stack"${tr!=='ear'?' hidden':''} style="gap:8px"><div class="eyebrow">Objectif final</div><h2>${RANKS[EUI().length]}</h2><p class="muted small">Retrouver la mélodie et les accords d'une chanson pop simple, dans n'importe quelle tonalité, pour la jouer et t'accompagner au chant. Tu y arrives avec la théorie (Comprendre), l'oreille et des défis au clavier.</p><div class="row small"><span class="muted">${LESSONS.filter(l=>passed(l.id)).length} / ${LESSONS.length} leçons réussies</span></div></div></div>`;
  U.forEach((u,ui)=>{if(u.track!==tr)return;html+=`<section class="unit"><div class="unithead" style="background:${u.col}"><div class="eyebrow">Unité ${u.n} · ${u.goal}</div><h3>${u.title}</h3><p class="small" style="color:rgba(18,15,34,.8)">${u.desc}</p></div>${recapHTML(u)}<div class="path">`;
   u.L.forEach((l,li)=>{const gi=LESSONS.indexOf(l),un=unlocked(gi),st=S.lessons[l.id]?.stars||0,isCur=gi===curIdx,fin=l.type==='mix';
    html+=`<div class="node ${fin?'final':''}" style="transform:translateX(${offs[gi%8]}px)"><button class="bubble ${un?'':'locked'} ${isCur?'current':''}" style="background:${fin?'var(--gold)':u.col}" data-lesson="${l.id}" aria-label="${l.t}${un?'':' (verrouillée)'}">${un?(fin?I.crown:l.type==='learn'?I.book:l.type==='kb'||l.type==='mid'?I.keys:(li+1)):I.lock}</button>${starRow(st)}${l.type==='mid'?'<span class="tag">Avec ton clavier</span>':l.opt?'<span class="tag">Facultatif</span>':l.type==='learn'?'<span class="tag">Comprendre</span>':l.type==='kb'?'<span class="tag">Au clavier</span>':l.type==='mid'?'<span class="tag">Avec ton clavier</span>':''}<span class="lt ${un?'':'muted'}">${tx(l.t)}</span></div>`});
-  html+=`</div></section>`});
+  html+=`</div>${bilanHTML(u)}</section>`});
  app.innerHTML=html+tabs('home');midiChipUpdate();
  const cur=app.querySelector('.bubble.current');if(cur&&!renderHome.scrolled){renderHome.scrolled=true;setTimeout(()=>cur.scrollIntoView({block:'center'}),60)}}
 
@@ -1503,6 +1524,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(act==='bkcopy'){const txt=JSON.stringify(S),el=document.getElementById('bk');el.value=txt;el.select();(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Sauvegarde copiée')).catch(()=>toast('Texte sélectionné : copie-le à la main'))}
  else if(act==='bkrestore'){try{const r=JSON.parse(document.getElementById('bk').value);if(!r||typeof r!=='object'||!r.lessons)throw 0;applyRemote(r,true);toast('Sauvegarde restaurée')}catch(e){toast('Sauvegarde invalide')}}
  else if(act==='replay'){playQ(Q.qs[Q.i])}
+ else if(act==='bilclose'){S.bilNew=null;save();renderHome()}
  else if(act==='solo'){playQ(Q.qs[Q.i],false)}
  else if(act==='cad'){let t=newBus();cadence(Q.qs[Q.i].key,t)}
  else if(act==='tonic'){const t=newBus(),k=Q.qs[Q.i].key,tn=tonic(k),c=chordMidis(k,1),m=c.tri.find(x=>x%12===tn%12)||tn;tone(m,t,1.5,.7)}
