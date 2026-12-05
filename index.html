@@ -663,6 +663,46 @@ function bilNewHTML(){const id=S.bilNew,u=id&&U.find(x=>x.id===id);if(!u||!BILAN
  return `<div class="card stack" style="gap:8px;border:1px solid var(--good)"><div class="eyebrow">Unité terminée · ${tx(u.title)}</div><h3>Ce que tu sais faire maintenant</h3><p class="small muted">${b[0]}</p><p>${b[1]}</p><button class="btn ghost" data-act="bilclose">Compris</button></div>`}
 /* ===================== RAPPELS ENTRE UNITÉS ===================== */
 const N=id=>U.find(u=>u.id===id).n;
+/* ===================== POINTS DE PASSAGE, PROCHAINE ÉTAPE, FLOWKEY ===================== */
+const GATE={
+ '4d':{ids:()=>['a2','a3'],why:"Avant les mélodies longues, joue des accords plaqués et basse + accord au clavier."},
+ 'p1':{ids:()=>['a4','a5','a6','a7'],why:"Avant le ♭VII, joue des arpèges et une grille complète au clavier."},
+ '6a':{ids:()=>U.find(u=>u.id==='ua').L.filter(l=>l.type!=='kb'&&!l.opt).map(l=>l.id),why:"Avant l'oreille complète, termine l'unité Accompagner."}};
+function gateMiss(id){const g=GATE[id];if(!g||S.free||S.nogate||passed(id))return [];return g.ids().filter(x=>!passed(x))}
+function gateMsg(id){const m=gateMiss(id);if(!m.length)return '';return GATE[id].why+' Reste : '+m.map(x=>tx(LBY[x].t)).join(', ')+'.'}
+function gateHTML(u){const id=u.L[0].id,m=gateMiss(id);if(!m.length)return '';return `<div class="recap" style="border:1px solid var(--gold)"><span>🔒 ${GATE[id].why}<br><span class="muted">Reste à faire : ${m.map(x=>tx(LBY[x].t)).join(', ')}.</span></span><button class="lbtn" data-lesson="${m[0]}">Y aller</button></div>`}
+const FK={
+ u0:['Introduction au piano','Pose tes mains et repère le clavier, en jouant déjà de vrais morceaux.'],
+ u1:['Jouer avec les deux mains','Pour délier les mains pendant que tu apprends à reconnaître les notes.'],
+ u4a:['Premiers exercices deux mains','Jouer des phrases courtes des deux mains, comme les mélodies que tu retrouves.'],
+ u2:['Maîtriser les accords','Les accords que tu viens de reconnaître, joués proprement au clavier.'],
+ u3:['Lecture de notes','Facultatif : lire une partition, utile pour les chansons des autres.'],
+ ur:['Les bases du rythme','Pour tenir un tempo avec les mains avant les exercices du rythme.'],
+ ua:['La pédale de sustain','Utile dès que tu plaques des accords : ils sonnent plus pleins.'],
+ ub:['Arpèges Majeurs/mineurs','Mêmes arpèges, avec plus d\'entraînement des doigts.'],
+ u4b:['Niveau intermédiaire','Quand tu veux jouer de vrais morceaux plus longs.'],
+ um:['Modes majeurs/mineurs','Le mineur vu au clavier : les touches changent de place.'],
+ u6:['Improviser avec des accords','Dernière étape : jouer librement sur une grille que tu connais.']};
+function fkHTML(u){const f=FK[u.id];if(!f||!(S.free||unlocked(LESSONS.indexOf(u.L[0]))))return '';const d=S.fk&&S.fk[u.id];
+ return `<div class="recap"><span>↗ Flowkey en parallèle : « ${f[0]} »<br><span class="muted">${f[1]}</span></span><button class="lbtn" data-fk="${u.id}" aria-pressed="${!!d}">${d?'✓ Fait':'Fait ?'}</button></div>`}
+function nextStep(){
+ const earL=LESSONS.filter((l,i)=>U[l.unit].track==='ear'),eNext=earL.find(l=>!passed(l.id)&&!l.opt&&l.type!=='kb');
+ const aNext=LESSONS.find((l,i)=>U[l.unit].track==='acc'&&unlocked(i)&&!passed(l.id)&&!l.opt);
+ const blocked=!!(eNext&&gateMiss(eNext.id).length);
+ let soon=null;
+ if(eNext&&!blocked){const gid=['4d','p1','6a'].find(g=>!passed(g)&&gateMiss(g).length);
+  if(gid){const left=earL.filter(l=>!passed(l.id)&&!l.opt&&l.type!=='kb'&&LESSONS.indexOf(l)<LESSONS.indexOf(LBY[gid])).length;if(left<=2)soon=gid}}
+ const eOpen=eNext&&!blocked&&unlocked(LESSONS.indexOf(eNext))?eNext:null;
+ let rec,why;
+ if(blocked&&aNext){rec=aNext;why="L'oreille attend : ton clavier a besoin de rattraper. "+gateMsg(eNext.id)}
+ else if(soon&&aNext){rec=aNext;why="Le prochain point de passage approche : prépare-le au clavier. "+gateMsg(soon)}
+ else if(eOpen){rec=eOpen;why='Tu peux avancer sur l\'oreille.'+(aNext?'':'')}
+ else rec=aNext||null;
+ return{eNext:eOpen,aNext,rec,why,blocked,soon}}
+function nextHTML(){const n=nextStep();if(!n.rec)return '';
+ const row=(lab,l)=>l?`<div class="row" style="justify-content:space-between;gap:8px;align-items:center"><span class="small"><b>${lab}</b> · unité ${U[l.unit].n} · ${tx(l.t)}</span><button class="lbtn" data-lesson="${l.id}">Ouvrir</button></div>`:`<div class="small muted"><b>${lab}</b> · rien à ouvrir pour l'instant</div>`;
+ const ru=U[n.rec.unit],f=FK[ru.id],fk=f&&!(S.fk&&S.fk[ru.id])&&(S.free||unlocked(LESSONS.indexOf(ru.L[0])))?`<p class="small muted">↗ En parallèle sur Flowkey : « ${f[0]} ».</p>`:'';
+ return `<div class="card stack" style="gap:8px;border:1px solid var(--accent,var(--gold))"><div class="eyebrow">Prochaine étape · ${n.rec===n.aNext?'Accompagner':'Oreille'}</div><h3>${tx(n.rec.t)}</h3><p class="small muted">${n.why}</p>${row('Oreille',n.eNext)}${row('Accompagner',n.aNext)}${fk}<button class="btn" data-lesson="${n.rec.id}">Commencer</button></div>`}
 const RECAP={
  u1:{t:()=>`Tu connais la gamme et les degrés (unité ${N('u0')}). Ici, tu reconnais chaque degré à l'oreille.`,d:k=>playSeqM([1,2,3,4,5,6,7,8].map(d=>degMidi(k,d)),.3)},
  u4a:{t:()=>`Tu reconnais les notes 1, 2, 3 et 5 (unité ${N('u1')}). Une mélodie, c'est ces notes à la suite.`,d:k=>playSeqM([1,2,3,5,3,2,1].map(d=>degMidi(k,d)),.45)},
@@ -729,7 +769,7 @@ const BADGES=[
  ...U.map((u,i)=>({id:'u_'+u.id,s:'♪',t:u.title,d:'Finir l\'unité '+(i+1)}))];
 
 /* ===================== ÉTAT ===================== */
-const DEF={chal:null,chalDone:[],hist:{},mast:{},rec:{deg:{},chd:{}},plan:{d:'',rev:0,tr:0,nw:0},onboarded:false,minutes:10,notation:'fr',showNames:true,reminder:'19:00',free:false,xp:0,lessons:{},daily:{},streak:{n:0,last:null},stats:{c:0,t:0,deg:{},chd:{}},badges:[]};
+const DEF={chal:null,chalDone:[],hist:{},mast:{},rec:{deg:{},chd:{}},plan:{d:'',rev:0,tr:0,nw:0},onboarded:false,minutes:10,notation:'fr',showNames:true,reminder:'19:00',free:false,nogate:false,fk:{},xp:0,lessons:{},daily:{},streak:{n:0,last:null},stats:{c:0,t:0,deg:{},chd:{}},badges:[]};
 let S;
 try{const raw=JSON.parse(localStorage.getItem('oreillePop')||'{}');S={...structuredClone(DEF),...raw,stats:{...DEF.stats,...(raw.stats||{})},streak:{...DEF.streak,...(raw.streak||{})},rec:{deg:{},chd:{},...(raw.rec||{})}};}catch(e){S=structuredClone(DEF)}
 function save(){S.upd=Date.now();try{localStorage.setItem('oreillePop',JSON.stringify(S))}catch(e){}syncPush()}
@@ -739,7 +779,7 @@ const goalQ=()=>S.minutes*4;
 const todayCount=()=>S.daily[dayKey()]||0;
 function streakNow(){const l=S.streak.last;return (l===dayKey()||l===yesterday())?S.streak.n:0}
 function passed(id){const r=S.lessons[id];if(!r)return false;const l=LBY[id];return (l&&(l.type==='learn'||l.type==='kb'||l.type==='mid'))?!!r.done:(r.best||0)>=80}
-function unlocked(i){if(S.free||i===0)return true;const tr=U[LESSONS[i].unit].track;let j=i-1;while(j>=0&&U[LESSONS[j].unit].track!==tr)j--;if(j<0)return tr==='acc'?passed('2d'):true;const p=LESSONS[j];return passed(p.id)||((p.type==='kb'||p.opt)&&unlocked(j))}
+function unlocked(i){if(S.free||i===0)return true;if(gateMiss(LESSONS[i].id).length)return false;const tr=U[LESSONS[i].unit].track;let j=i-1;while(j>=0&&U[LESSONS[j].unit].track!==tr)j--;if(j<0)return tr==='acc'?passed('2d'):true;const p=LESSONS[j];return passed(p.id)||((p.type==='kb'||p.opt)&&unlocked(j))}
 function unitDone(ui){return U[ui].L.filter(l=>l.type!=='kb'&&!l.opt).every(l=>passed(l.id))}
 function checkUnits(){U.forEach((u,ui)=>{if(unitDone(ui)){award('u_'+u.id);if(S.bil&&!S.bil[u.id]){S.bil[u.id]=1;S.bilNew=u.id}}})}
 const EUI=()=>U.map((u,i)=>i).filter(i=>U[i].track==='ear');
@@ -837,10 +877,10 @@ function accTop(){const lock=!S.free&&!passed('2d');
 function renderHome(){view='home';if(!S.bil){S.bil={};U.forEach((u,ui)=>{if(unitDone(ui))S.bil[u.id]=1})}const tc=todayCount(),g=goalQ();
  const tr=S.tr||'ear',curIdx=LESSONS.findIndex((l,i)=>U[l.unit].track===tr&&unlocked(i)&&!passed(l.id)&&!l.opt);
  const offs=[0,48,72,48,0,-48,-72,-48];
- let html=topbar()+`<div class="stack">${trackSel(tr)}${bilNewHTML()}${tr==='acc'?accTop():tr==='song'?songsView():''}
+ let html=topbar()+`<div class="stack">${trackSel(tr)}${bilNewHTML()}${tr==='song'?'':nextHTML()}${tr==='acc'?accTop():tr==='song'?songsView():''}
  <div class="card daily">${ring(tc,g)}<div class="stack" style="gap:8px"><div><div class="eyebrow">Objectif du jour · ${S.minutes} min</div><h3>${tc>=g?'Objectif atteint, bravo !':`${tc} / ${g} réponses`}</h3></div><button class="btn" data-act="daily">Séance du jour</button></div></div>
  <div class="card goalcard stack"${tr!=='ear'?' hidden':''} style="gap:8px"><div class="eyebrow">Objectif final</div><h2>${RANKS[EUI().length]}</h2><p class="muted small">Retrouver la mélodie et les accords d'une chanson pop simple, dans n'importe quelle tonalité, pour la jouer et t'accompagner au chant. Tu y arrives avec la théorie (Comprendre), l'oreille et des défis au clavier.</p><div class="row small"><span class="muted">${LESSONS.filter(l=>passed(l.id)).length} / ${LESSONS.length} leçons réussies</span></div></div></div>`;
- U.forEach((u,ui)=>{if(u.track!==tr)return;html+=`<section class="unit"><div class="unithead" style="background:${u.col}"><div class="eyebrow">Unité ${u.n} · ${u.goal}</div><h3>${u.title}</h3><p class="small" style="color:rgba(18,15,34,.8)">${u.desc}</p></div>${recapHTML(u)}<div class="path">`;
+ U.forEach((u,ui)=>{if(u.track!==tr)return;html+=`<section class="unit"><div class="unithead" style="background:${u.col}"><div class="eyebrow">Unité ${u.n} · ${u.goal}</div><h3>${u.title}</h3><p class="small" style="color:rgba(18,15,34,.8)">${u.desc}</p></div>${recapHTML(u)}${gateHTML(u)}${fkHTML(u)}<div class="path">`;
   u.L.forEach((l,li)=>{const gi=LESSONS.indexOf(l),un=unlocked(gi),st=S.lessons[l.id]?.stars||0,isCur=gi===curIdx,fin=l.type==='mix';
    html+=`<div class="node ${fin?'final':''}" style="transform:translateX(${offs[gi%8]}px)"><button class="bubble ${un?'':'locked'} ${isCur?'current':''}" style="background:${fin?'var(--gold)':u.col}" data-lesson="${l.id}" aria-label="${l.t}${un?'':' (verrouillée)'}">${un?(fin?I.crown:l.type==='learn'?I.book:l.type==='kb'||l.type==='mid'?I.keys:(li+1)):I.lock}</button>${starRow(st)}${l.type==='mid'?'<span class="tag">Avec ton clavier</span>':l.opt?'<span class="tag">Facultatif</span>':l.type==='learn'?'<span class="tag">Comprendre</span>':l.type==='kb'?'<span class="tag">Au clavier</span>':l.type==='mid'?'<span class="tag">Avec ton clavier</span>':''}<span class="lt ${un?'':'muted'}">${tx(l.t)}</span></div>`});
   html+=`</div>${bilanHTML(u)}</section>`});
@@ -851,7 +891,7 @@ const WHY={"b1": ["Savoir où sont les 12 notes et comment le clavier se répèt
 Object.assign(WHY,WHY_A);
 function whyHTML(id){const w=WHY[id];return w?`<div class="card why" style="gap:4px;display:grid"><div class="small"><b>Objectif.</b> ${w[0]}</div><div class="small"><b>Dans la vraie vie.</b> ${w[1]}</div></div>`:''}
 function renderIntro(id){const l=LESSONS.find(x=>x.id===id),gi=LESSONS.indexOf(l);
- if(!unlocked(gi)){toast('Réussis la leçon précédente à 80 % pour débloquer celle-ci');return}
+ if(!unlocked(gi)){toast(gateMsg(l.id)||'Réussis la leçon précédente à 80 % pour débloquer celle-ci');return}
  view='intro';const u=U[l.unit],k=l.minor?MKEYS[0]:KEYS[0];CK=k;CHL=l;
  let ex='';
  if(l.type==='deg')ex=l.set.map(d=>`<button class="lbtn" data-ex="deg" data-d="${d}">${I.play}${d}${S.showNames?' · '+noteName(k,d):''}</button>`).join('');
@@ -1005,7 +1045,7 @@ function ctrlHTML(pg){normKey(pg);const k=LN.key,s=pg.sel?pg.sel[LN.si].v:null,h
  ${pg.demos?`<div class="lbtns">${pg.demos.map((d,i)=>`<button class="lbtn" data-ld="${i}">${I.play}${tx(d.l)}</button>`).join('')}</div>`:''}`}
 function redraw(){const y=window.scrollY;if(LN.mode==='kb')drawKb();else drawLearn();window.scrollTo(0,y)}
 function openLesson(id){const l=LBY[id],gi=LESSONS.indexOf(l);
- if(!unlocked(gi)){toast(LESSONS[gi-1].type==='learn'?'Termine la leçon précédente pour débloquer celle-ci':'Réussis la leçon précédente à 80 % pour débloquer celle-ci');return}
+ if(!unlocked(gi)){toast(gateMsg(id)||LESSONS[gi-1].type==='learn'?'Termine la leçon précédente pour débloquer celle-ci':'Réussis la leçon précédente à 80 % pour débloquer celle-ci');return}
  if(l.type==='learn')startLearn(id);else if(l.type==='kb')startKb(id);else if(l.type==='mid'){audio();midiInit();startMid(id)}else renderIntro(id);window.scrollTo(0,0)}
 function startLearn(id){LN={l:LBY[id],mode:'pages',p:0,qi:0,ok:0,si:0,key:KEYS[0],answered:false,ordQ:-1};drawLearn()}
 function startKb(id){LN={l:LBY[id],mode:'kb',si:0,key:KEYS[0]};drawKb()}
@@ -1122,6 +1162,7 @@ function renderPlan(){view='plan';const p=planNow(),w=weakList(),rv=reviewTarget
  if(hasW)diag='À retravailler : '+[...w.deg.map(x=>`le ${x.d} (${Math.round(x.a*100)} %)`),...w.chd.map(x=>`l'accord ${ROM[x.d-1]} (${Math.round(x.a*100)} %)`)].join(', ')+'.';
  else if(S.stats.t<20)diag="On démarre : pas encore assez de réponses pour repérer tes points faibles. Avance dans le parcours, la séance s'adaptera à toi.";
  else diag="Aucun point faible repéré sur tes dernières réponses : on consolide, puis on avance.";
+ {const ns=nextStep();if(ns.blocked){const e=LESSONS.find(l=>U[l.unit].track==="ear"&&!passed(l.id)&&!l.opt&&l.type!=="kb");diag+=" L'oreille attend ton clavier : "+gateMsg(e.id)}}
  const nmin=nx?(nx.type==='learn'?3:nx.type==='kb'?5:4):0,rmin=rv?2:0,tmin=Math.max(3,S.minutes-rmin-nmin);
  const steps=[];
  if(rv)steps.push({done:!!p.rev,t:`Réviser : « ${LBY[rv.id].t} »`,d:`Tu rates souvent ${rv.why}. Un rappel de 2 minutes avant de t'entraîner.`,m:rmin,b:`<button class="btn ghost" data-lesson="${rv.id}">Relire le cours</button>`});
@@ -1457,6 +1498,7 @@ function renderSettings(){view='settings';
  <div class="card stack"><h3>Rappel quotidien</h3><div class="setrow"><label for="rem">Heure du rappel</label><input type="time" id="rem" value="${S.reminder}"></div><p class="small muted">Pour recevoir la notification sur ton téléphone, demande à Claude d'activer le rappel à cette heure. ${todayCount()>=goalQ()?"Aujourd'hui, c'est fait.":`Aujourd'hui, il te reste ${goalQ()-todayCount()} réponses.`}</p></div>
  <div class="card stack"><h3>Clavier MIDI</h3><p class="small muted">Teste si ton clavier (Launchkey) est détecté par l'app. Branche-le en USB, utilise Chrome ou Edge sur ordinateur, puis touche le bouton et joue une note.</p><button class="btn ghost" data-act="miditest">Tester mon clavier MIDI</button><p class="small" id="midiout" aria-live="polite"></p></div>
  <div class="card stack"><div class="setrow"><div><h3>Mode libre</h3><p class="small muted">Débloque toutes les leçons pour explorer le parcours.</p></div><button class="switch" role="switch" aria-checked="${S.free}" data-act="free" aria-label="Mode libre"></button></div></div>
+ <div class="card stack"><div class="setrow"><div><h3>Passer les points de passage</h3><p class="small muted">Sans clavier sous la main, débloque l'oreille même si l'accompagnement n'est pas terminé.</p></div><button class="switch" role="switch" aria-checked="${S.nogate}" data-act="nogate" aria-label="Passer les points de passage"></button></div></div>
  <div class="card stack"><h3>Son</h3><button class="btn ghost" data-act="test">${I.play}Tester le son (cadence en Do)</button><p class="small muted">Sur iPhone, désactive le mode silencieux si tu n'entends rien.</p></div>
  <div class="card stack"><h3>Sauvegarde</h3><p class="small muted" id="syncmsg">${syncMsg()}</p><button class="btn ghost" data-act="bkcopy">Copier ma sauvegarde</button><textarea id="bk" rows="3" placeholder="Pour restaurer, colle ici une sauvegarde copiée plus tôt" style="width:100%;background:var(--surface2);color:var(--fg);border:0;border-radius:12px;padding:10px;font:inherit;font-size:13px"></textarea><button class="btn ghost" data-act="bkrestore">Restaurer cette sauvegarde</button></div>
  <div class="card stack"><h3>Recommencer à zéro</h3><p class="small muted">Efface ta progression sur cet appareil.</p><button class="btn ${resetArm?'bad':'ghost'}" data-act="reset">${resetArm?'Confirmer : tout effacer':'Effacer ma progression'}</button></div>
@@ -1510,6 +1552,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(ds.obmin){S.minutes=+ds.obmin;save();renderOnb();return}
  if(ds.obnot){S.notation=ds.obnot;save();renderOnb();return}
  if(ds.ob){const r=document.getElementById('obrem');if(r)S.reminder=r.value||S.reminder;if(ds.ob==='done'){S.onboarded=true;save();audio();renderHome();window.scrollTo(0,0)}else{ob=+ds.ob;renderOnb()}return}
+ if(ds.fk){S.fk=S.fk||{};S.fk[ds.fk]=!S.fk[ds.fk];save();const y=window.scrollY;renderHome();window.scrollTo(0,y);return}
  const act=ds.act;if(!act)return;
  if(act==='daily'){audio();renderPlan();window.scrollTo(0,0)}
  else if(act==='plan'){renderPlan();window.scrollTo(0,0)}
@@ -1535,6 +1578,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(act==='names'){S.showNames=!S.showNames;save();renderSettings()}
  else if(act==='miditest'){midiTest()}
  else if(act==='free'){S.free=!S.free;save();renderSettings()}
+ else if(act==='nogate'){S.nogate=!S.nogate;save();renderSettings()}
  else if(act==='test'){let t=newBus();cadence(KEYS[0],t)}
  else if(act==='reset'){if(!resetArm){resetArm=true;renderSettings()}else{S=structuredClone(DEF);S.onboarded=true;save();resetArm=false;toast('Progression effacée');renderSettings()}}
 });
